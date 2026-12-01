@@ -13,9 +13,13 @@
 //                W C C W                        G = 124 grey
 //                T W W T
 //        -> the player prints 12 pixels, the boss prints 6 pixels
-//   tb_text.hex : "start text" 3 x 2 (1 0 1 / 0 1 0), then "restart text" 4 x 2 (1 0 0 1 / 0 1 1 0)
-//        restart text is drawn at x = (32-4)/2 = 14, y = (24-2)/2 = 11:
-//        (14,11) (17,11) (15,12) (16,12) in white
+//   tb_text.hex : small texts, all 2 rows high, one after another:
+//        start 3 x 2 (1 0 1 / 0 1 0), restart 4 x 2 (1 0 0 1 / 0 1 1 0),
+//        title 2 x 2 (1 1 / 1 1), win 2 x 2 (1 0 / 0 1), lose 2 x 2 (0 1 / 1 0)
+//        two lines, gap 1: upper line y = (24 - 5)/2 = 9, lower line y = 9 + 2 + 1 = 12
+//        end screen with player_won = 1:
+//          "win"     at x = (32-2)/2 = 15: (15,9) (16,10) in green
+//          "restart" at x = (32-4)/2 = 14: (14,12) (17,12) (15,13) (16,13) in white
 //   tb_bg_8x6.hex : background, one word per 4 x 4 block (8 x 6 words).
 //        word = block_row * 8 + block_col, so an ERASED pixel (x, y) has
 //        colour (y/4) * 8 + (x/4). Example: (5,10) -> 2*8 + 1 = 17 = 000010001
@@ -54,8 +58,9 @@
 //  laser.v has its own testbench, tb_laser.v)
 //   FRAME 5 : scene -> END_SCREEN
 //             -> the whole screen is painted with the background again (not printed)
-//   FRAME 6 : END_SCREEN
-//             -> no boss, no player, no bars, only the restart text: 4 white pixels
+//   FRAME 6 : END_SCREEN, player_won = 1
+//             -> no boss, no player, no bars: "win" text (2 green pixels)
+//                then the restart text (4 white pixels)
 // ============================================================================
 `timescale 1ns / 1ns
 
@@ -63,6 +68,7 @@ module tb_display;
 
     reg        clk, resetn, frame_tick;
     reg  [1:0] scene;
+    reg        player_won;
     reg  [9:0] p_x, b_x;
     reg  [8:0] p_y, b_y;
     reg  [9:0] p_bullet_x_1, b_bullet_x_1;
@@ -87,10 +93,11 @@ module tb_display;
         .HP_W(2), .MAX_HP(2), .HP_UNIT_W(2), .BAR_H(1),
         .PICTURE_AW(5), .PICTURE_FILE("tb_pictures.hex"),             // 16 + 8 + 2 = 26 words
         .START_TEXT_WIDTH(3), .RESTART_TEXT_WIDTH(4), .TEXT_HEIGHT(2),
-        .TEXT_FILE("tb_text.hex"),                                     // 6 + 8 = 14 bits
+        .TITLE_TEXT_WIDTH(2), .WIN_TEXT_WIDTH(2), .LOSE_TEXT_WIDTH(2), .TEXT_GAP(1),
+        .TEXT_FILE("tb_text.hex"),                                     // 6 + 8 + 4 + 4 + 4 = 26 bits
         .BG_AW(6), .BG_SHIFT(2), .BG_FILE("tb_bg_8x6.hex")            // 8 * 6 = 48 words
     ) dut (
-        .clk(clk), .resetn(resetn), .frame_tick(frame_tick), .scene(scene),
+        .clk(clk), .resetn(resetn), .frame_tick(frame_tick), .scene(scene), .player_won(player_won),
         .p_x(p_x), .p_y(p_y),
         .p_bullet_x_1(p_bullet_x_1), .p_bullet_y_1(p_bullet_y_1), .p_bullet_active_1(p_bullet_active_1),
         .p_bullet_x_2(10'd0), .p_bullet_y_2(9'd0), .p_bullet_active_2(1'b0),
@@ -117,7 +124,7 @@ module tb_display;
 
     initial begin
         // reset, nothing on screen
-        resetn = 0;  frame_tick = 0;  show_pixels = 0;  scene = GAME_SCREEN;
+        resetn = 0;  frame_tick = 0;  show_pixels = 0;  scene = GAME_SCREEN;  player_won = 0;
         p_x = 0;  p_y = 0;  b_x = 0;  b_y = 0;
         p_bullet_x_1 = 0;  p_bullet_y_1 = 0;  p_bullet_active_1 = 0;
         b_bullet_x_1 = 0;  b_bullet_y_1 = 0;  b_bullet_active_1 = 0;
@@ -157,13 +164,13 @@ module tb_display;
 
         // FRAME 5: the game ends -> the whole screen is cleared (not printed)
         $display("---- FRAME 5: scene -> END_SCREEN, full-screen clear (not printed) ----");
-        scene = END_SCREEN;  show_pixels = 0;
+        scene = END_SCREEN;  player_won = 1;  show_pixels = 0;
         frame_tick = 1;  @(negedge clk);  frame_tick = 0;
         repeat (1000) @(negedge clk);
         show_pixels = 1;
 
         // FRAME 6: end screen: only the restart text
-        $display("---- FRAME 6: END_SCREEN, only the restart text (4 white pixels) ----");
+        $display("---- FRAME 6: END_SCREEN, win text (2 green pixels) + restart text (4 white pixels) ----");
         frame_tick = 1;  @(negedge clk);  frame_tick = 0;
         repeat (300) @(negedge clk);
 

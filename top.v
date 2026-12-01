@@ -54,6 +54,7 @@ assign resetn = KEY[0];
 // game scene (from game_fsm, below)
 wire [1:0] game_state; // START_SCREEN / GAME_SCREEN / END_SCREEN
 wire playing; // 1 = GAME_SCREEN
+wire player_won; // who won the last game (for "YOU WIN!" / "YOU LOSE!")
 wire play_resetn; // boss, boss bullets, player bullets only run while playing
 assign play_resetn = resetn && playing;
 
@@ -279,7 +280,8 @@ game_fsm u_game_fsm (
     .p_dead(p_hp == 0),
     .b_dead(b_hp == 0),
     .state(game_state),
-    .playing(playing)
+    .playing(playing),
+    .player_won(player_won)
 );
 
 // display + VGA
@@ -308,6 +310,7 @@ display #(
     .clk(CLOCK_50),
     .resetn(resetn),
     .scene(game_state),
+    .player_won(player_won),
     .frame_tick(frame_tick),
     .p_x(p_x),
     .p_y(p_y),

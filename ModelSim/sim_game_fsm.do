@@ -11,6 +11,7 @@ add wave -radix unsigned -label p_dead     /tb_game_fsm/p_dead
 add wave -radix unsigned -label b_dead     /tb_game_fsm/b_dead
 add wave -radix unsigned -label state      /tb_game_fsm/state
 add wave -radix unsigned -label playing    /tb_game_fsm/playing
+add wave -radix unsigned -label player_won /tb_game_fsm/player_won
 
 run -all
 wave zoom full

@@ -7,10 +7,10 @@
 // rect_wait: wait until rect_done = 1
 
 // what is drawn depends on the scene (from game_fsm):
-//   START_SCREEN : background + "CLICK TO START" + player
+//   START_SCREEN : background + "AIRCRAFT SHOOTER" + "CLICK TO START" + player
 //   GAME_SCREEN  : background + boss, aim line / laser, 3 player bullets,
 //                  3 boss bullets, player, HP bars
-//   END_SCREEN   : background + "CLICK TO RESTART"
+//   END_SCREEN   : background + "YOU WIN!" or "YOU LOSE!" + "CLICK TO RESTART"
 // Clearing and erasing paint the space background back (background ROM).
 // When the scene changes, the whole screen is cleared once (painted with the
 // background) at the next frame, then the new scene is drawn.
@@ -92,13 +92,18 @@ module display_datapath #(
     parameter PICTURE_AW = 16, // picture / text ROM address bits
     parameter START_TEXT_WIDTH = 415, // "CLICK TO START"   (14 letters, 5 px per font dot)
     parameter RESTART_TEXT_WIDTH = 475, // "CLICK TO RESTART" (16 letters)
-    parameter TEXT_HEIGHT = 35
+    parameter TITLE_TEXT_WIDTH = 475, // "AIRCRAFT SHOOTER" (16 letters)
+    parameter WIN_TEXT_WIDTH = 235, // "YOU WIN!"  (8 letters)
+    parameter LOSE_TEXT_WIDTH = 265, // "YOU LOSE!" (9 letters)
+    parameter TEXT_HEIGHT = 35,
+    parameter TEXT_GAP = 15 // space between the two text lines
 )(
     input clk,
     input resetn,
 
     // from game_fsm
     input [1:0] scene,
+    input player_won, // 1 = "YOU WIN!", 0 = "YOU LOSE!"
 
     // from display_control
     input clearing,
@@ -173,7 +178,10 @@ module display_datapath #(
                MODE_TEXT = 2'd3; // text from the text ROM, drawn in rect_colour
 
     // colours {RRR,GGG,BBB}
-    localparam TEXT_COLOUR = 9'b111_111_111;   // white
+    localparam TEXT_COLOUR = 9'b111_111_111;   // white ("CLICK TO ...")
+    localparam TITLE_COLOUR = 9'b111_110_000;   // gold ("AIRCRAFT SHOOTER")
+    localparam WIN_COLOUR = 9'b000_111_000;   // green ("YOU WIN!")
+    localparam LOSE_COLOUR = 9'b111_000_000;   // red ("YOU LOSE!")
     // player side uses the blues of the player's engine flame
     localparam AIM_COLOUR = 9'b000_100_111;   // blue (thin aim line)
     localparam LASER_COLOUR = 9'b011_111_111;   // bright cyan-blue (thick laser)
@@ -187,12 +195,22 @@ module display_datapath #(
     localparam BOSS_PICTURE_BASE = PLAYER_WIDTH * PLAYER_HEIGHT; // boss words come after the player
     localparam B_BULLET_PICTURE_BASE = BOSS_PICTURE_BASE + BOSS_WIDTH * BOSS_HEIGHT; // then the boss bullet
 
-    // where each text starts in the text ROM (MIF/text.hex), and where it is drawn (screen centre)
+    // where each text starts in the text ROM (MIF/text.hex): one after another in this order
     localparam START_TEXT_BASE = 0;
-    localparam RESTART_TEXT_BASE = START_TEXT_WIDTH * TEXT_HEIGHT; // restart text comes after the start text
+    localparam RESTART_TEXT_BASE = START_TEXT_BASE + START_TEXT_WIDTH * TEXT_HEIGHT;
+    localparam TITLE_TEXT_BASE = RESTART_TEXT_BASE + RESTART_TEXT_WIDTH * TEXT_HEIGHT;
+    localparam WIN_TEXT_BASE = TITLE_TEXT_BASE + TITLE_TEXT_WIDTH * TEXT_HEIGHT;
+    localparam LOSE_TEXT_BASE = WIN_TEXT_BASE + WIN_TEXT_WIDTH * TEXT_HEIGHT;
+
+    // where each text is drawn: every line centred left-right; the two lines
+    // (upper: title / result, lower: "CLICK TO ...") are centred together up-down
     localparam START_TEXT_X = (SCREEN_WIDTH - START_TEXT_WIDTH) / 2; // 112
     localparam RESTART_TEXT_X = (SCREEN_WIDTH - RESTART_TEXT_WIDTH) / 2; // 82
-    localparam TEXT_Y = (SCREEN_HEIGHT - TEXT_HEIGHT) / 2; // 222
+    localparam TITLE_TEXT_X = (SCREEN_WIDTH - TITLE_TEXT_WIDTH) / 2; // 82
+    localparam WIN_TEXT_X = (SCREEN_WIDTH - WIN_TEXT_WIDTH) / 2; // 202
+    localparam LOSE_TEXT_X = (SCREEN_WIDTH - LOSE_TEXT_WIDTH) / 2; // 187
+    localparam TEXT_Y_UPPER = (SCREEN_HEIGHT - (2 * TEXT_HEIGHT + TEXT_GAP)) / 2; // 197
+    localparam TEXT_Y_LOWER = TEXT_Y_UPPER + TEXT_HEIGHT + TEXT_GAP; // 247
 
     // HP bar geometry
     // each HP point = HP_UNIT_W (16) px, full bar = 16 * 16 = 256 px, centred: (640 - 256) / 2 = 192
@@ -218,13 +236,14 @@ module display_datapath #(
                STEP_DRAW_B_BULLET_1 = 5'd14,
                STEP_DRAW_B_BULLET_2 = 5'd15,
                STEP_DRAW_B_BULLET_3 = 5'd16,
-               STEP_DRAW_TEXT = 5'd17,   // "CLICK TO START" / "CLICK TO RESTART"
-               STEP_DRAW_PLAYER = 5'd18,   // player drawn after boss, beam, bullets and text -> player is on top
-               STEP_B_BAR_FULL = 5'd19,   // HP bars drawn last -> always on top
-               STEP_B_BAR_LOST = 5'd20,
-               STEP_P_BAR_FULL = 5'd21,
-               STEP_P_BAR_LOST = 5'd22,
-               LAST_STEP = 5'd22;
+               STEP_DRAW_TEXT_UPPER = 5'd17,   // "AIRCRAFT SHOOTER" / "YOU WIN!" / "YOU LOSE!"
+               STEP_DRAW_TEXT_LOWER = 5'd18,   // "CLICK TO START" / "CLICK TO RESTART"
+               STEP_DRAW_PLAYER = 5'd19,   // player drawn after boss, beam, bullets and text -> player is on top
+               STEP_B_BAR_FULL = 5'd20,   // HP bars drawn last -> always on top
+               STEP_B_BAR_LOST = 5'd21,
+               STEP_P_BAR_FULL = 5'd22,
+               STEP_P_BAR_LOST = 5'd23,
+               LAST_STEP = 5'd23;
 
     // snapshot registers
     // curr_ = what this frame will draw   (copied from the inputs on latch)
@@ -534,8 +553,24 @@ module display_datapath #(
                     rect_w  = (show_game && curr_b_bullet_active_3) ? BOSS_BULLET_WIDTH : 0;   rect_h = BOSS_BULLET_HEIGHT;
                     rect_colour_mode = MODE_PICTURE;   rect_picture_base = B_BULLET_PICTURE_BASE;
                 end
-                STEP_DRAW_TEXT: begin
-                    rect_y0 = TEXT_Y;   rect_h = TEXT_HEIGHT;
+                STEP_DRAW_TEXT_UPPER: begin // start screen: title, end screen: who won
+                    rect_y0 = TEXT_Y_UPPER;   rect_h = TEXT_HEIGHT;   rect_colour_mode = MODE_TEXT;
+                    if (show_start_text) begin
+                        rect_x0 = TITLE_TEXT_X;   rect_w = TITLE_TEXT_WIDTH;
+                        rect_picture_base = TITLE_TEXT_BASE;   rect_colour = TITLE_COLOUR;
+                    end
+                    else if (show_restart_text && player_won) begin
+                        rect_x0 = WIN_TEXT_X;   rect_w = WIN_TEXT_WIDTH;
+                        rect_picture_base = WIN_TEXT_BASE;   rect_colour = WIN_COLOUR;
+                    end
+                    else if (show_restart_text) begin
+                        rect_x0 = LOSE_TEXT_X;   rect_w = LOSE_TEXT_WIDTH;
+                        rect_picture_base = LOSE_TEXT_BASE;   rect_colour = LOSE_COLOUR;
+                    end
+                    // game screen: rect_w stays 0 -> no text
+                end
+                STEP_DRAW_TEXT_LOWER: begin // "CLICK TO START" / "CLICK TO RESTART"
+                    rect_y0 = TEXT_Y_LOWER;   rect_h = TEXT_HEIGHT;
                     rect_colour = TEXT_COLOUR;   rect_colour_mode = MODE_TEXT;
                     if (show_start_text) begin
                         rect_x0 = START_TEXT_X;   rect_w = START_TEXT_WIDTH;
@@ -545,7 +580,6 @@ module display_datapath #(
                         rect_x0 = RESTART_TEXT_X;   rect_w = RESTART_TEXT_WIDTH;
                         rect_picture_base = RESTART_TEXT_BASE;
                     end
-                    // game screen: rect_w stays 0 -> no text
                 end
                 STEP_DRAW_PLAYER: begin
                     rect_x0 = curr_p_x;       rect_y0 = curr_p_y;
@@ -604,13 +638,18 @@ module display #(
     parameter HP_UNIT_W = 16,
     parameter BAR_H = 8,
     // picture ROM: player picture, then boss picture, then boss bullet picture
-    // text ROM   : "CLICK TO START", then "CLICK TO RESTART" (1 bit per pixel)
+    // text ROM   : "CLICK TO START", "CLICK TO RESTART", "AIRCRAFT SHOOTER",
+    //              "YOU WIN!", "YOU LOSE!" one after another (1 bit per pixel)
     // both ROMs are read with the same address counter, so they share PICTURE_AW
     parameter PICTURE_AW = 16,
     parameter PICTURE_FILE = "MIF/pictures.hex",
     parameter START_TEXT_WIDTH = 415,
     parameter RESTART_TEXT_WIDTH = 475,
+    parameter TITLE_TEXT_WIDTH = 475,
+    parameter WIN_TEXT_WIDTH = 235,
+    parameter LOSE_TEXT_WIDTH = 265,
     parameter TEXT_HEIGHT = 35,
+    parameter TEXT_GAP = 15,
     parameter TEXT_FILE = "MIF/text.hex",
     // background ROM: the background at 1 / 2^BG_SHIFT size (160 x 120)
     parameter BG_AW = 15,
@@ -621,6 +660,7 @@ module display #(
     input resetn,
     input frame_tick,
     input [1:0] scene, // from game_fsm
+    input player_won, // from game_fsm
 
     input [XW-1:0] p_x,
     input [YW-1:0] p_y,
@@ -692,9 +732,11 @@ module display #(
         .BOSS_BULLET_WIDTH(BOSS_BULLET_WIDTH), .BOSS_BULLET_HEIGHT(BOSS_BULLET_HEIGHT),
         .HP_W(HP_W), .MAX_HP(MAX_HP), .HP_UNIT_W(HP_UNIT_W), .BAR_H(BAR_H),
         .PICTURE_AW(PICTURE_AW), .START_TEXT_WIDTH(START_TEXT_WIDTH),
-        .RESTART_TEXT_WIDTH(RESTART_TEXT_WIDTH), .TEXT_HEIGHT(TEXT_HEIGHT)
+        .RESTART_TEXT_WIDTH(RESTART_TEXT_WIDTH), .TITLE_TEXT_WIDTH(TITLE_TEXT_WIDTH),
+        .WIN_TEXT_WIDTH(WIN_TEXT_WIDTH), .LOSE_TEXT_WIDTH(LOSE_TEXT_WIDTH),
+        .TEXT_HEIGHT(TEXT_HEIGHT), .TEXT_GAP(TEXT_GAP)
     ) u_datapath (
-        .clk(clk), .resetn(resetn), .scene(scene),
+        .clk(clk), .resetn(resetn), .scene(scene), .player_won(player_won),
         .clearing(clearing), .latch(latch), .next_step(next_step),
         .p_x(p_x), .p_y(p_y),
         .p_bullet_x_1(p_bullet_x_1), .p_bullet_y_1(p_bullet_y_1), .p_bullet_active_1(p_bullet_active_1),
@@ -725,7 +767,8 @@ module display #(
     // text ROM: 1 bit per pixel, 1 = letter, 0 = not drawn
     image_rom #(
         .AW(PICTURE_AW), .CW(1),
-        .DEPTH((START_TEXT_WIDTH + RESTART_TEXT_WIDTH) * TEXT_HEIGHT),
+        .DEPTH((START_TEXT_WIDTH + RESTART_TEXT_WIDTH + TITLE_TEXT_WIDTH + WIN_TEXT_WIDTH
+                + LOSE_TEXT_WIDTH) * TEXT_HEIGHT), // 65275 bits
         .INIT_FILE(TEXT_FILE)
     ) u_text_rom (
         .clk(clk), .address(picture_addr), .colour(text_bit)

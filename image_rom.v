@@ -12,8 +12,10 @@
 //                                       then boss 112 x 117 (words 2442 .. 15545)
 //                                       then boss bullet 40 x 10 (words 15546 .. 15945)
 //                                       1c7 = TRANSPARENT (not drawn)
-//   text ROM       : MIF/text.hex       1-bit, "CLICK TO START" 415 x 35 (words 0 .. 14524)
-//                                       then "CLICK TO RESTART" 475 x 35; 1 = letter
+//   text ROM       : MIF/text.hex       1-bit, 1 = letter, all 35 rows high, one after another:
+//                                       "CLICK TO START" 415, "CLICK TO RESTART" 475,
+//                                       "AIRCRAFT SHOOTER" 475, "YOU WIN!" 235, "YOU LOSE!" 265
+//                                       (65275 words)
 //   background ROM : MIF/space_bg_160x120.hex  9-bit, one word per 4 x 4 block of the screen
 // (MIF/*_preview.png show what they look like.)
 // ============================================================================

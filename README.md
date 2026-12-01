@@ -4,12 +4,12 @@ ECE241 course project (Team 200): a boss-fight shooter on the DE1-SoC FPGA,
 written in Verilog, with a PS/2 mouse and 640x480 VGA output.
 
 ## How to play
-- Start screen: space background, "CLICK TO START" and the player (the mouse moves it). Left click starts the game.
+- Start screen: space background, "AIRCRAFT SHOOTER" and "CLICK TO START", and the player (the mouse moves it). Left click starts the game.
 - Game: the player fights the boss. When the player's HP or the boss's HP reaches 0, the game ends.
   - Left click: a burst of 3 bullets.
   - Hold the right button: a thin blue aim line goes up from the player (to the boss if it is in front, else to the top).
   - Hold the right button + left click: laser. It stays on the screen for 1 s, the boss loses 1 HP if it is in front, and the next laser is ready 5 s later.
-- End screen: space background and "CLICK TO RESTART". Left click starts a new game.
+- End screen: space background, "YOU WIN!" (boss HP = 0) or "YOU LOSE!" (player HP = 0), and "CLICK TO RESTART". Left click starts a new game.
 - `KEY[0]`: reset (back to the start screen)
 - Move the mouse to move the player (a 37 x 66 pixel-art ship). Left click fires a burst of 3 bullets (blue, like the engine flame).
 - The boss (a 112 x 117 pixel-art ship) moves left and right at the top. Every 2 s it fires a burst of 3 aimed bullets (each one a 40 x 10 pair of red orbs).
@@ -33,7 +33,7 @@ written in Verilog, with a PS/2 mouse and 640x480 VGA output.
 | `display.v`, `draw_rect.v` | display, draw_rect | Erase and redraw every object once per frame, then the HP bars |
 | `image_rom.v` | image_rom | A ROM in on-chip memory, used three times by display (picture, text, background) |
 | `MIF/pictures.hex` | - | Player 37 x 66, boss 112 x 117, boss bullet 40 x 10, 9-bit colours, `1c7` = transparent |
-| `MIF/text.hex` | - | "CLICK TO START" 415 x 35 then "CLICK TO RESTART" 475 x 35, 1 bit per pixel |
+| `MIF/text.hex` | - | "CLICK TO START", "CLICK TO RESTART", "AIRCRAFT SHOOTER", "YOU WIN!", "YOU LOSE!" (35 rows high), 1 bit per pixel |
 | `MIF/space_bg_160x120.hex` | - | Space background at 1/4 size; clearing and erasing paint it back |
 | `MIF/space_bg_640_9.mif` | - | The same background at full size, loaded into the VGA memory when the FPGA is programmed |
 | `vga/` | vga_adapter | Course VGA adapter |
