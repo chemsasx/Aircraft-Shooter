@@ -22,8 +22,8 @@ module top #(
     parameter BOSS_Y = 16,                     // boss.v default is 0; 16 leaves room for the boss HP bar (y = 4..11)
     parameter BOSS_SPEED = 2,                  // pixels per frame
     parameter BOSS_FIRE_CYCLES = 100000000,    // one burst every 2 s
-    parameter BOSS_BULLET_WIDTH = 4,
-    parameter BOSS_BULLET_HEIGHT = 8,
+    parameter BOSS_BULLET_WIDTH = 40,          // boss bullet = two red orbs, picture in MIF/pictures.hex (last)
+    parameter BOSS_BULLET_HEIGHT = 10,
     parameter BOSS_BULLET_SPEED = 8,           // steps per frame
 
     // laser (laser.v)

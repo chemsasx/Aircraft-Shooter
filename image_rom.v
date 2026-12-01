@@ -10,6 +10,7 @@
 // Used three times in display.v:
 //   picture ROM    : MIF/pictures.hex   9-bit, player 37 x 66 (words 0 .. 2441)
 //                                       then boss 112 x 117 (words 2442 .. 15545)
+//                                       then boss bullet 40 x 10 (words 15546 .. 15945)
 //                                       1c7 = TRANSPARENT (not drawn)
 //   text ROM       : MIF/text.hex       1-bit, "CLICK TO START" 415 x 35 (words 0 .. 14524)
 //                                       then "CLICK TO RESTART" 475 x 35; 1 = letter

@@ -2,7 +2,7 @@
 // laser.v  -  aim line and laser
 // ----------------------------------------------------------------------------
 // Right button held (aim_active = 1):
-//   a thin red line goes straight up from the player's nose.
+//   a thin blue line goes straight up from the player's nose.
 //   - boss in front : the line stops at the bottom of the boss
 //   - no boss       : the line goes up to the top of the screen (y = 0)
 // Right button held + left click (laser_fire = 1-clock pulse):

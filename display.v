@@ -174,17 +174,18 @@ module display_datapath #(
 
     // colours {RRR,GGG,BBB}
     localparam TEXT_COLOUR = 9'b111_111_111;   // white
-    localparam AIM_COLOUR = 9'b111_000_000;   // red (thin aim line)
-    localparam LASER_COLOUR = 9'b111_011_011;   // bright pink-red (thick laser)
-    localparam P_BULLET_COLOUR = 9'b111_111_000;   // yellow
-    localparam B_BULLET_COLOUR = 9'b111_100_000;   // orange
-    localparam P_HP_COLOUR = 9'b000_111_000;   // green (player HP left)
+    // player side uses the blues of the player's engine flame
+    localparam AIM_COLOUR = 9'b000_100_111;   // blue (thin aim line)
+    localparam LASER_COLOUR = 9'b011_111_111;   // bright cyan-blue (thick laser)
+    localparam P_BULLET_COLOUR = 9'b011_111_111;   // bright cyan-blue
+    localparam P_HP_COLOUR = 9'b000_100_111;   // blue (player HP left)
     localparam B_HP_COLOUR = 9'b111_000_000;   // red   (boss HP left)
     localparam HP_LOST_COLOUR = 9'b010_010_010;   // dark grey (HP already lost)
 
     // where each picture starts in the picture ROM (MIF/pictures.hex)
     localparam PLAYER_PICTURE_BASE = 0;
     localparam BOSS_PICTURE_BASE = PLAYER_WIDTH * PLAYER_HEIGHT; // boss words come after the player
+    localparam B_BULLET_PICTURE_BASE = BOSS_PICTURE_BASE + BOSS_WIDTH * BOSS_HEIGHT; // then the boss bullet
 
     // where each text starts in the text ROM (MIF/text.hex), and where it is drawn (screen centre)
     localparam START_TEXT_BASE = 0;
@@ -521,17 +522,17 @@ module display_datapath #(
                 STEP_DRAW_B_BULLET_1: begin
                     rect_x0 = curr_b_bullet_x_1;   rect_y0 = curr_b_bullet_y_1;
                     rect_w  = (show_game && curr_b_bullet_active_1) ? BOSS_BULLET_WIDTH : 0;   rect_h = BOSS_BULLET_HEIGHT;
-                    rect_colour = B_BULLET_COLOUR;   rect_colour_mode = MODE_SOLID;
+                    rect_colour_mode = MODE_PICTURE;   rect_picture_base = B_BULLET_PICTURE_BASE;
                 end
                 STEP_DRAW_B_BULLET_2: begin
                     rect_x0 = curr_b_bullet_x_2;   rect_y0 = curr_b_bullet_y_2;
                     rect_w  = (show_game && curr_b_bullet_active_2) ? BOSS_BULLET_WIDTH : 0;   rect_h = BOSS_BULLET_HEIGHT;
-                    rect_colour = B_BULLET_COLOUR;   rect_colour_mode = MODE_SOLID;
+                    rect_colour_mode = MODE_PICTURE;   rect_picture_base = B_BULLET_PICTURE_BASE;
                 end
                 STEP_DRAW_B_BULLET_3: begin
                     rect_x0 = curr_b_bullet_x_3;   rect_y0 = curr_b_bullet_y_3;
                     rect_w  = (show_game && curr_b_bullet_active_3) ? BOSS_BULLET_WIDTH : 0;   rect_h = BOSS_BULLET_HEIGHT;
-                    rect_colour = B_BULLET_COLOUR;   rect_colour_mode = MODE_SOLID;
+                    rect_colour_mode = MODE_PICTURE;   rect_picture_base = B_BULLET_PICTURE_BASE;
                 end
                 STEP_DRAW_TEXT: begin
                     rect_y0 = TEXT_Y;   rect_h = TEXT_HEIGHT;
@@ -602,7 +603,7 @@ module display #(
     parameter MAX_HP = 16,
     parameter HP_UNIT_W = 16,
     parameter BAR_H = 8,
-    // picture ROM: player picture, then boss picture
+    // picture ROM: player picture, then boss picture, then boss bullet picture
     // text ROM   : "CLICK TO START", then "CLICK TO RESTART" (1 bit per pixel)
     // both ROMs are read with the same address counter, so they share PICTURE_AW
     parameter PICTURE_AW = 16,
@@ -712,10 +713,10 @@ module display #(
         .rect_picture_base(rect_picture_base)
     );
 
-    // picture ROM: player (PLAYER_WIDTH x PLAYER_HEIGHT words) then boss (BOSS_WIDTH x BOSS_HEIGHT words)
+    // picture ROM: player, then boss, then boss bullet (W x H words each)
     image_rom #(
         .AW(PICTURE_AW), .CW(CW),
-        .DEPTH(PLAYER_WIDTH * PLAYER_HEIGHT + BOSS_WIDTH * BOSS_HEIGHT),
+        .DEPTH(PLAYER_WIDTH * PLAYER_HEIGHT + BOSS_WIDTH * BOSS_HEIGHT + BOSS_BULLET_WIDTH * BOSS_BULLET_HEIGHT),
         .INIT_FILE(PICTURE_FILE)
     ) u_picture_rom (
         .clk(clk), .address(picture_addr), .colour(picture_colour)

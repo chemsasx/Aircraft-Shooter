@@ -6,7 +6,8 @@
 //      boss bar at y = 4, player bar at y = 24 - 1 - 4 = 19
 //
 // Small test files (in this folder):
-//   tb_pictures.hex : player 4 x 4 (words 0..15), then boss 4 x 2 (words 16..23)
+//   tb_pictures.hex : player 4 x 4 (words 0..15), then boss 4 x 2 (words 16..23),
+//                     then boss bullet 1 x 2 (words 24..25, both 1e0 orange)
 //        player  T W W T      boss  G G G G     T = 1c7 transparent (not drawn)
 //                W C C W            T G G T     W = 1ff white, C = 03f cyan
 //                W C C W                        G = 124 grey
@@ -27,15 +28,15 @@
 //
 // Colours in the Transcript:
 // 111111111 = white, 000111111 = cyan (player)   100100100 = grey (boss)
-// 111111000 = yellow (p bullet)  111100000 = orange (b bullet)
-// 111000000 = red (boss HP left) 000111000 = green (player HP)  010010010 = grey (HP lost)
+// 011111111 = cyan-blue (p bullet)  111100000 = orange (b bullet picture)
+// 111000000 = red (boss HP left) 000100111 = blue (player HP)  010010010 = grey (HP lost)
 // anything else while erasing = background word (y/4)*8 + (x/4)
 //
 // What should happen (scene = GAME_SCREEN for frames 1..4):
 //   after reset : the whole 32x24 screen is painted with the background (not printed)
 //   FRAME 1 : player at (5,10), boss at (20,8), both HP = 2
 //             -> erase old player (0,0) 4x4 and old boss (0,0) 4x2: colour 0 (block 0,0)
-//                draw boss (6 px), player (12 px), boss bar 4 px red, player bar 4 px green
+//                draw boss (6 px), player (12 px), boss bar 4 px red, player bar 4 px blue
 //   FRAME 2 : player moves to (6,10), player bullet at (7,5), boss bullet at (22,12)
 //             -> erase player at (5,10): colours 17, 18 (rows 10,11) and 25, 26 (rows 12,13)
 //                boss NOT erased (did not move)
@@ -48,7 +49,7 @@
 //   FRAME 4 : both bullets disappear, player HP = 1
 //             -> erase p bullet (7,4)(7,5): colour 9; erase b bullet (22,14)(22,15): colour 29
 //                draw boss and player again,
-//                player bar = 2 px green (14,19)(15,19) + 2 px grey (16,19)(17,19)
+//                player bar = 2 px blue (14,19)(15,19) + 2 px grey (16,19)(17,19)
 // (the aim line / laser inputs stay 0 here: steps 8 and 10 are always skipped;
 //  laser.v has its own testbench, tb_laser.v)
 //   FRAME 5 : scene -> END_SCREEN
@@ -84,7 +85,7 @@ module tb_display;
         .BOSS_WIDTH(4),            .BOSS_HEIGHT(2),
         .BOSS_BULLET_WIDTH(1),     .BOSS_BULLET_HEIGHT(2),
         .HP_W(2), .MAX_HP(2), .HP_UNIT_W(2), .BAR_H(1),
-        .PICTURE_AW(5), .PICTURE_FILE("tb_pictures.hex"),             // 16 + 8 = 24 words
+        .PICTURE_AW(5), .PICTURE_FILE("tb_pictures.hex"),             // 16 + 8 + 2 = 26 words
         .START_TEXT_WIDTH(3), .RESTART_TEXT_WIDTH(4), .TEXT_HEIGHT(2),
         .TEXT_FILE("tb_text.hex"),                                     // 6 + 8 = 14 bits
         .BG_AW(6), .BG_SHIFT(2), .BG_FILE("tb_bg_8x6.hex")            // 8 * 6 = 48 words
