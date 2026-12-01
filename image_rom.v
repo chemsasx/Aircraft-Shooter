@@ -1,17 +1,20 @@
 // ============================================================================
 // image_rom.v  -  a picture stored in on-chip memory (read-only)
 // ----------------------------------------------------------------------------
-// One 9-bit colour {RRR,GGG,BBB} per word. The words are read from a text
+// One colour per word (CW bits: 9 = {RRR,GGG,BBB}, 1 for the text ROM). The words are read from a text
 // file (one 3-digit hex number per line) with $readmemh when the FPGA is
 // programmed / the simulation starts. Quartus builds this from M10K blocks.
 //
 // Read is synchronous: the colour of "address" appears ONE clock later.
 //
-// Used in display.v as the picture ROM, file MIF/pictures.hex:
-//   player 37 x 66   (words 0 .. 2441)
-//   boss   112 x 117 (words 2442 .. 15545)
-//   1c7 = TRANSPARENT (not drawn)
-// (MIF/*_preview.png show what the pictures look like.)
+// Used three times in display.v:
+//   picture ROM    : MIF/pictures.hex   9-bit, player 37 x 66 (words 0 .. 2441)
+//                                       then boss 112 x 117 (words 2442 .. 15545)
+//                                       1c7 = TRANSPARENT (not drawn)
+//   text ROM       : MIF/text.hex       1-bit, "CLICK TO START" 415 x 35 (words 0 .. 14524)
+//                                       then "CLICK TO RESTART" 475 x 35; 1 = letter
+//   background ROM : MIF/space_bg_160x120.hex  9-bit, one word per 4 x 4 block of the screen
+// (MIF/*_preview.png show what they look like.)
 // ============================================================================
 module image_rom #(
     parameter AW = 14,                         // address bits

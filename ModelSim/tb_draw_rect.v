@@ -16,8 +16,9 @@ module tb_draw_rect;
     draw_rect dut (
         .clk(clk), .resetn(resetn), .start(start),
         .x0(x0), .y0(y0), .w(w), .h(h), .colour_in(colour_in),
-        .use_picture(1'b0), .picture_base(14'd0),                   // normal rectangles only
-        .picture_colour(9'd0), .picture_addr(),
+        .colour_mode(2'd0), .picture_base(16'd0),                  // MODE_SOLID: normal rectangles only
+        .picture_colour(9'd0), .text_bit(1'b0), .bg_colour(9'd0),
+        .picture_addr(), .bg_addr(),
         .plot(plot), .x(x), .y(y), .colour(colour), .done(done)
     );
 

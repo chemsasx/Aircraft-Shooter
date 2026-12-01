@@ -1,21 +1,21 @@
 // hp_counter : one HP register (down counter that stops at 0)
 module hp_counter #(
-    parameter HP_W   = 5,                // bits for HP: 0..16 needs 5 bits
+    parameter HP_W   = 5, // bits for HP: 0..16 needs 5 bits
     parameter MAX_HP = 16
 )(
     input clk,
     input resetn,
-    input refill,                        // pulse: back to full HP
-    input damage,                        // pulse: lose 1 HP
+    input refill, // pulse: back to full HP
+    input damage, // pulse: lose 1 HP
     output reg [HP_W-1:0] hp
 );
 
-    wire is_zero = (hp == 0);            // comparator
+    wire is_zero = (hp == 0); // comparator
 
     always @(posedge clk) begin
         if (!resetn || refill)
             hp <= MAX_HP;
-        else if (damage && !is_zero)     // stop at 0
+        else if (damage && !is_zero) // stop at 0
             hp <= hp - 1'b1;
     end
 
@@ -29,9 +29,9 @@ module hp_update #(
 )(
     input clk,
     input resetn,
-    input restart,                       // pulse: refill both (later from game_fsm)
-    input p_damage,                      // pulse from damage_detect
-    input b_damage,                      // pulse from damage_detect
+    input restart, // pulse: refill both (later from game_fsm)
+    input p_damage, // pulse from damage_detect
+    input b_damage, // pulse from damage_detect
     output [HP_W-1:0] p_hp,
     output [HP_W-1:0] b_hp
 );

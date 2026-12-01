@@ -1,22 +1,3 @@
-// ============================================================================
-// top  -  board top level for Aircraft Shooter (M2 version)
-// ----------------------------------------------------------------------------
-//   mouse -> player -> player_bullet --+
-//   boss  -> boss_bullet --------------+-> damage_detect -> hp_update
-//                                      |                      |
-//                                      +------> display <-----+ -> vga_adapter
-//
-//   KEY[0]      reset (active-low)
-//   mouse       move = move the player, left click = fire a burst of 3 bullets
-//   LEDR[0]     right mouse button held
-//   LEDR[3:1]   player bullet 3..1 active
-//   LEDR[6:4]   boss bullet 3..1 active
-//   LEDR[8]     boss HP = 0
-//   LEDR[9]     player HP = 0
-//
-// All game constants live here and are passed down with #( ).
-// Values follow player.v, player_bullet.v, boss.v and boss_bullet.v.
-// ============================================================================
 module top #(
     parameter SCREEN_WIDTH = 640,
     parameter SCREEN_HEIGHT = 480,
@@ -35,7 +16,7 @@ module top #(
     parameter BULLET_SPEED = 4,
     parameter BURST_GAP_TICKS = 6,
 
-    // ---- boss (values from boss.v / boss_bullet.v) ----
+    // boss (values from boss.v / boss_bullet.v) 
     parameter BOSS_WIDTH = 112,                // boss = the picture in MIF/pictures.hex (after the player)
     parameter BOSS_HEIGHT = 117,
     parameter BOSS_Y = 16,                     // boss.v default is 0; 16 leaves room for the boss HP bar (y = 4..11)
@@ -45,7 +26,13 @@ module top #(
     parameter BOSS_BULLET_HEIGHT = 8,
     parameter BOSS_BULLET_SPEED = 8,           // steps per frame
 
-    // ---- HP ----
+    // laser (laser.v)
+    parameter AIM_WIDTH = 2,                   // thin aim line
+    parameter LASER_WIDTH = 8,                 // thick laser
+    parameter LASER_SHOW_FRAMES = 60,          // laser stays 1 s
+    parameter LASER_COOLDOWN_FRAMES = 300,     // 5 s between two lasers
+
+    // HP
     parameter HP_W = 5,                        // 0..16 needs 5 bits
     parameter MAX_HP = 16,
 
@@ -63,6 +50,12 @@ module top #(
 
 wire resetn;
 assign resetn = KEY[0];
+
+// game scene (from game_fsm, below)
+wire [1:0] game_state; // START_SCREEN / GAME_SCREEN / END_SCREEN
+wire playing; // 1 = GAME_SCREEN
+wire play_resetn; // boss, boss bullets, player bullets only run while playing
+assign play_resetn = resetn && playing;
 
 wire frame_tick;
 
@@ -92,10 +85,11 @@ mouse_decoder m (
 wire move_en;
 assign move_en = (dx != 9'sd0) || (dy != 9'sd0);
 
-// ---------------------------------------------------------------- player
+// player
 wire [XW-1:0] p_x;
 wire [YW-1:0] p_y;
-wire p_bullet_fire, p_laser_fire; // laser is not used
+wire p_bullet_fire, p_laser_fire; // left click: bullets; right held + left click: laser
+wire aim_active; // right button held: aim line
 
 player #(
     .SCREEN_WIDTH(SCREEN_WIDTH),
@@ -113,10 +107,11 @@ player #(
     .p_x(p_x),
     .p_y(p_y),
     .p_bullet_fire(p_bullet_fire),
-    .p_laser_fire(p_laser_fire)
+    .p_laser_fire(p_laser_fire),
+    .aim_active(aim_active)
 );
 
-// ---------------------------------------------------------------- player bullets
+// player bullets
 wire p_bullet_active_1, p_bullet_active_2, p_bullet_active_3;
 wire [XW-1:0] p_bullet_x_1, p_bullet_x_2, p_bullet_x_3;
 wire [YW-1:0] p_bullet_y_1, p_bullet_y_2, p_bullet_y_3;
@@ -131,7 +126,7 @@ player_bullet #(
     .BURST_GAP_TICKS(BURST_GAP_TICKS)
 ) p_bullet (
     .CLOCK_50(CLOCK_50),
-    .resetn(resetn),
+    .resetn(play_resetn), // no bullets outside the game
     .move_tick(frame_tick),
     .p_bullet_fire(p_bullet_fire),
     .p_x(p_x),
@@ -150,7 +145,7 @@ player_bullet #(
     .p_bullet_y_3(p_bullet_y_3)
 );
 
-// ---------------------------------------------------------------- boss
+// boss
 wire [XW-1:0] b_x;
 wire [YW-1:0] b_y;
 wire b_bullet_fire;
@@ -164,7 +159,7 @@ boss #(
     .FIRE_CYCLES(BOSS_FIRE_CYCLES)
 ) b (
     .CLOCK_50(CLOCK_50),
-    .resetn(resetn),
+    .resetn(play_resetn), // boss starts again at every new game
     .b_x(b_x),
     .b_y(b_y),
     .b_bullet_fire(b_bullet_fire)
@@ -190,7 +185,7 @@ boss_bullet #(
     .BURST_GAP_TICKS(BURST_GAP_TICKS)
 ) b_bullet (
     .CLOCK_50(CLOCK_50),
-    .resetn(resetn),
+    .resetn(play_resetn),
     .b_bullet_fire(b_bullet_fire),
     .b_x(b_x),
     .p_x(p_x),
@@ -210,7 +205,33 @@ boss_bullet #(
     .b_bullet_y_3(b_bullet_y_3)
 );
 
-// ---------------------------------------------------------------- damage + HP
+// laser: aim line, laser, cooldown, laser hit
+wire beam_active, beam_is_laser;
+wire [XW-1:0] beam_x, beam_w;
+wire [YW-1:0] beam_y, beam_h;
+wire laser_hit, laser_ready;
+
+laser #(
+    .XW(XW), .YW(YW),
+    .PLAYER_WIDTH(PLAYER_WIDTH),
+    .BOSS_WIDTH(BOSS_WIDTH), .BOSS_HEIGHT(BOSS_HEIGHT),
+    .AIM_WIDTH(AIM_WIDTH), .LASER_WIDTH(LASER_WIDTH),
+    .SHOW_FRAMES(LASER_SHOW_FRAMES), .COOLDOWN_FRAMES(LASER_COOLDOWN_FRAMES)
+) u_laser (
+    .clk(CLOCK_50),
+    .resetn(play_resetn), // only in the game; cooldown starts fresh every game
+    .frame_tick(frame_tick),
+    .aim_active(aim_active),
+    .laser_fire(p_laser_fire),
+    .p_x(p_x), .p_y(p_y),
+    .b_x(b_x), .b_y(b_y),
+    .beam_active(beam_active), .beam_is_laser(beam_is_laser),
+    .beam_x(beam_x), .beam_y(beam_y), .beam_w(beam_w), .beam_h(beam_h),
+    .laser_hit(laser_hit),
+    .laser_ready(laser_ready)
+);
+
+// damage + HP
 wire p_damage, b_damage;
 wire [HP_W-1:0] p_hp, b_hp;
 
@@ -243,14 +264,25 @@ hp_update #(
 ) u_hp (
     .clk(CLOCK_50),
     .resetn(resetn),
-    .restart(1'b0), // KEY[0] reset already refills HP; game_fsm can use this later
+    .restart(!playing), // both HP stay full until the game starts
     .p_damage(p_damage),
-    .b_damage(b_damage),
+    .b_damage(b_damage || laser_hit), // bullet hit or laser hit
     .p_hp(p_hp),
     .b_hp(b_hp)
 );
 
-// ---------------------------------------------------------------- display + VGA
+// game scene FSM
+game_fsm u_game_fsm (
+    .clk(CLOCK_50),
+    .resetn(resetn),
+    .left_click(left_click),
+    .p_dead(p_hp == 0),
+    .b_dead(b_hp == 0),
+    .state(game_state),
+    .playing(playing)
+);
+
+// display + VGA
 wire vga_plot;
 wire [XW-1:0] vga_x;
 wire [YW-1:0] vga_y;
@@ -275,6 +307,7 @@ display #(
 ) u_display (
     .clk(CLOCK_50),
     .resetn(resetn),
+    .scene(game_state),
     .frame_tick(frame_tick),
     .p_x(p_x),
     .p_y(p_y),
@@ -288,6 +321,8 @@ display #(
     .b_bullet_x_3(b_bullet_x_3), .b_bullet_y_3(b_bullet_y_3), .b_bullet_active_3(b_bullet_active_3),
     .p_hp(p_hp),
     .b_hp(b_hp),
+    .beam_active(beam_active), .beam_is_laser(beam_is_laser),
+    .beam_x(beam_x), .beam_y(beam_y), .beam_w(beam_w), .beam_h(beam_h),
     .vga_plot(vga_plot),
     .vga_x(vga_x),
     .vga_y(vga_y),
@@ -297,7 +332,7 @@ display #(
 vga_adapter #(
     .RESOLUTION("640x480"),
     .COLOR_DEPTH(CW),
-    .BACKGROUND_IMAGE("./MIF/black_640_9.mif")
+    .BACKGROUND_IMAGE("./MIF/space_bg_640_9.mif") // same picture as the background ROM
 ) VGA (
     .resetn(resetn),
     .clock(CLOCK_50),
@@ -322,8 +357,7 @@ assign LEDR[3] = p_bullet_active_3;
 assign LEDR[4] = b_bullet_active_1;
 assign LEDR[5] = b_bullet_active_2;
 assign LEDR[6] = b_bullet_active_3;
-assign LEDR[7] = 1'b0;
-assign LEDR[8] = (b_hp == 0);
-assign LEDR[9] = (p_hp == 0);
+assign LEDR[7] = laser_ready; // laser can be fired
+assign LEDR[9:8] = game_state; // 00 start, 01 game, 10 end
 
 endmodule

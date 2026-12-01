@@ -12,11 +12,13 @@ module player #(
     input right_down,
     output reg [9:0] p_x,
     output reg [8:0] p_y,
-    output p_bullet_fire, p_laser_fire
+    output p_bullet_fire, p_laser_fire,
+    output aim_active // right button held: aiming, show the thin aim line
 );
 
 assign p_bullet_fire = resetn && left_click && !right_down;
 assign p_laser_fire = resetn && left_click && right_down;
+assign aim_active = resetn && right_down;
 
 localparam MAX_X = SCREEN_WIDTH - PLAYER_WIDTH;
 localparam MAX_Y = SCREEN_HEIGHT - PLAYER_HEIGHT;
