@@ -7,14 +7,6 @@
 // rect_wait: wait until rect_done = 1
 
 // what is drawn depends on the scene (from game_fsm):
-//   START_SCREEN : background + "AIRCRAFT SHOOTER" + "CLICK TO START" + player
-//   GAME_SCREEN  : background + boss, aim line / laser, 3 player bullets,
-//                  3 boss bullets, player, HP bars
-//   END_SCREEN   : background + "YOU WIN!" or "YOU LOSE!" + "CLICK TO RESTART"
-// Clearing and erasing paint the space background back (background ROM).
-// When the scene changes, the whole screen is cleared once (painted with the
-// background) at the next frame, then the new scene is drawn.
-// sizes are parameters, passed down from top -> display -> datapath / draw_rect
 
 
 // display_control (no widths inside, so it needs no parameters)

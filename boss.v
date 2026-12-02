@@ -21,7 +21,7 @@ reg [31:0] fire_count;
 
 assign b_y = BOSS_Y;
 
-//******************************************************************************** position
+// position
 always @(posedge CLOCK_50 or negedge resetn) begin
     if (!resetn) begin
         b_x <= MAX_X / 2;
@@ -52,7 +52,7 @@ always @(posedge CLOCK_50 or negedge resetn) begin
         move_count <= move_count + 1'b1;
 end
 
-//******************************************************************************** fire
+// fire
 always @(posedge CLOCK_50 or negedge resetn) begin
     if (!resetn) begin
         fire_count <= 0;

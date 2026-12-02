@@ -39,7 +39,7 @@ module hit_pulse (
 );
 
     wire hit_now = active && touching;
-    reg  hit_prev;                           // hit_now one clock ago
+    reg  hit_prev; // hit_now one clock ago
 
     always @(posedge clk) begin
         if (!resetn) hit_prev <= 1'b0;

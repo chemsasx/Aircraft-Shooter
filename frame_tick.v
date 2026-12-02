@@ -1,4 +1,3 @@
-
 module frame_tick #(
     parameter FRAME_CYCLES = 833333,   // clocks per frame (ModelSim: 200)
     parameter COUNT_W      = 20        // 2^20 = 1,048,576 > 833,333

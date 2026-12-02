@@ -1,26 +1,3 @@
-// ============================================================================
-// laser.v  -  aim line and laser
-// ----------------------------------------------------------------------------
-// Right button held (aim_active = 1):
-//   a thin blue line goes straight up from the player's nose.
-//   - boss in front : the line stops at the bottom of the boss
-//   - no boss       : the line goes up to the top of the screen (y = 0)
-// Right button held + left click (laser_fire = 1-clock pulse):
-//   if the laser is ready (cooldown finished), it fires:
-//   - the beam becomes a thick laser, drawn where it was fired for SHOW_FRAMES
-//     frames (60 = 1 second), then disappears
-//   - if the boss is in front, laser_hit = 1 for one clock -> boss loses 1 HP
-//   - the next laser can only be fired COOLDOWN_FRAMES frames later (300 = 5 s)
-//
-// The output is ONE rectangle, the "beam", for display:
-//   laser showing  -> the thick laser (fixed where it was fired), beam_is_laser = 1
-//   else aiming    -> the thin aim line (follows the player),     beam_is_laser = 0
-//   else           -> beam_active = 0
-//
-// "Boss in front": the player's nose column x = p_x + PLAYER_WIDTH/2 is inside
-// the boss (b_x <= x < b_x + BOSS_WIDTH) and the boss top is above the player.
-// Hardware: adders, comparators, MUXes, two frame down-counters, registers.
-// ============================================================================
 module laser #(
     parameter XW = 10,
     parameter YW = 9,
@@ -53,9 +30,7 @@ module laser #(
     output laser_ready // cooldown finished (shown on an LED)
 );
 
-    // ------------------------------------------------------------------------
     // Geometry of the beam right now (combinational)
-    // ------------------------------------------------------------------------
     wire [XW:0] nose_x = {1'b0, p_x} + PLAYER_WIDTH / 2; // middle column of the player (adder)
     wire [XW:0] boss_right = {1'b0, b_x} + BOSS_WIDTH; // adder
     wire [YW:0] boss_bottom = {1'b0, b_y} + BOSS_HEIGHT; // adder
@@ -70,9 +45,7 @@ module laser #(
     wire [XW-1:0] aim_x = nose_x[XW-1:0] - AIM_WIDTH / 2; // thin line centred on the nose
     wire [XW-1:0] laser_x_now = nose_x[XW-1:0] - LASER_WIDTH / 2; // thick laser centred on the nose
 
-    // ------------------------------------------------------------------------
     // Cooldown and show timers (count frames down to 0)
-    // ------------------------------------------------------------------------
     reg [COUNT_W-1:0] cooldown_count; // frames until the next laser is allowed
     reg [COUNT_W-1:0] show_count; // frames the laser is still shown
 
@@ -107,9 +80,7 @@ module laser #(
     // because laser_fire is a 1-clock pulse)
     assign laser_hit = fire_now && boss_in_front;
 
-    // ------------------------------------------------------------------------
     // Output MUX: laser first, then the aim line
-    // ------------------------------------------------------------------------
     assign beam_is_laser = laser_on;
     assign beam_active = laser_on || aim_active;
     assign beam_x = laser_on ? laser_x : aim_x;

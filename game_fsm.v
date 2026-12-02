@@ -1,26 +1,3 @@
-// ============================================================================
-// game_fsm.v  -  which screen (scene) the game is on
-// ----------------------------------------------------------------------------
-//   START_SCREEN : background + "AIRCRAFT SHOOTER" + "CLICK TO START" + the player (can move).
-//                  No boss, no bullets, no HP bars.
-//                  left click -> GAME_SCREEN
-//   GAME_SCREEN  : the normal game on the background.
-//                  player HP = 0 or boss HP = 0 -> END_SCREEN
-//   END_SCREEN   : background + "YOU WIN!" or "YOU LOSE!" + "CLICK TO RESTART".
-//                  left click -> GAME_SCREEN (a new game)
-//
-// player_won remembers who won when the game ends:
-//   boss HP = 0   -> player_won = 1 ("YOU WIN!")
-//   player HP = 0 -> player_won = 0 ("YOU LOSE!")
-//   (both on the same clock: the boss is checked first, so the player wins)
-//
-// playing = 1 only in GAME_SCREEN. top.v uses it to
-//   - hold the boss, boss bullets and player bullets in reset when not playing
-//     (so they start fresh at every new game, and the click that starts the
-//     game does not fire a bullet)
-//   - keep both HP full when not playing (hp_update restart)
-// playing is a register (not decoded from state) so it never glitches.
-// ============================================================================
 module game_fsm (
     input clk,
     input resetn,

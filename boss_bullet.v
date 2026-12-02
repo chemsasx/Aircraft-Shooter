@@ -67,7 +67,7 @@ always @(posedge CLOCK_50 or negedge resetn) begin
         move_count <= move_count + 1'b1;
 end
 
-//******************************************************************************** burst
+// burst
 always @(posedge CLOCK_50 or negedge resetn) begin
     if (!resetn) begin
         state <= IDLE;
@@ -200,7 +200,7 @@ assign aim_dy = target_y - spawn_y;
 assign abs_dx = (aim_dx < 0) ? -aim_dx : aim_dx;
 assign abs_dy = (aim_dy < 0) ? -aim_dy : aim_dy;
 
-//******************************************************************************** straight line
+// straight line
 // Bresenham: latch the direction at launch; no divider or floating point.
 always @(*) begin
     next_x = {1'b0, bullet_x};
